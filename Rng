@@ -1,0 +1,319 @@
+--// RNG.Jump v4 | Jump + Speed + Teleport + GUI Hide/Show + Recycle
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local humanoid = char:WaitForChild("Humanoid")
+
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+
+-- Disable normal jump for RNG
+humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+humanoid.JumpPower = 0
+
+-- GUI setup
+local gui = Instance.new("ScreenGui")
+gui.Name = "RNG.Jump"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Main frame
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0.6, 0, 0.6, 0)
+main.Position = UDim2.new(0.2, 0, 0.2, 0)
+main.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+main.BackgroundTransparency = 1
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0.3, 0)
+TweenService:Create(main, TweenInfo.new(1), {BackgroundTransparency = 0.1}):Play()
+
+-- Smooth drag
+local dragging, dragInput, dragStart, startPos
+local function update(input)
+	local delta = input.Position - dragStart
+	main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+main.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = main.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then dragging = false end
+		end)
+	end
+end)
+main.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then update(input) end
+end)
+
+-- Sounds
+local function makeSound(id, parent)
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. id
+	s.Volume = 0.8
+	s.Parent = parent
+	return s
+end
+local clickSound = makeSound(9118823101, main)
+local successSound = makeSound(9118819673, main)
+
+-- UI Elements
+local rollBtn = Instance.new("TextButton", main)
+rollBtn.Size = UDim2.new(0.3, 0, 0.12, 0)
+rollBtn.AnchorPoint = Vector2.new(0.5, 1)
+rollBtn.Position = UDim2.new(0.5, 0, 0.95, 0)
+rollBtn.Text = "Roll"
+rollBtn.TextScaled = true
+rollBtn.Font = Enum.Font.GothamBold
+rollBtn.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+rollBtn.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", rollBtn).CornerRadius = UDim.new(0.5, 0)
+
+local result = Instance.new("TextLabel", main)
+result.Size = UDim2.new(1, 0, 0.4, 0)
+result.AnchorPoint = Vector2.new(0.5, 0.5)
+result.Position = UDim2.new(0.5, 0, 0.5, 0)
+result.BackgroundTransparency = 1
+result.Text = ""
+result.TextScaled = true
+result.Font = Enum.Font.GothamBold
+result.TextColor3 = Color3.new(1, 1, 1)
+result.TextTransparency = 1
+
+-- Menu Buttons
+local menuBtn = Instance.new("TextButton", main)
+menuBtn.Size = UDim2.new(0.08, 0, 0.1, 0)
+menuBtn.Position = UDim2.new(0.92, 0, 0, 0)
+menuBtn.Text = "≡"
+menuBtn.TextScaled = true
+menuBtn.BackgroundTransparency = 1
+menuBtn.TextColor3 = Color3.new(1, 1, 1)
+menuBtn.Font = Enum.Font.GothamBold
+
+local recycleBtn = Instance.new("TextButton", main)
+recycleBtn.Size = UDim2.new(0.08, 0, 0.1, 0)
+recycleBtn.Position = UDim2.new(0.02, 0, 0, 0)
+recycleBtn.Text = "♻️"
+recycleBtn.TextScaled = true
+recycleBtn.BackgroundTransparency = 1
+recycleBtn.TextColor3 = Color3.new(1, 1, 1)
+recycleBtn.Font = Enum.Font.GothamBold
+recycleBtn.Visible = false
+
+-- Hide (-) and Show (+) buttons
+local hideBtn = Instance.new("TextButton", main)
+hideBtn.Size = UDim2.new(0.08, 0, 0.1, 0)
+hideBtn.Position = UDim2.new(0.46, 0, 0, 0)
+hideBtn.Text = "-"
+hideBtn.TextScaled = true
+hideBtn.BackgroundTransparency = 1
+hideBtn.TextColor3 = Color3.new(1, 1, 1)
+hideBtn.Font = Enum.Font.GothamBold
+
+local showBtn = Instance.new("TextButton", gui)
+showBtn.Size = UDim2.new(0.08, 0, 0.1, 0)
+showBtn.Position = UDim2.new(0.92, 0, 0, 0)
+showBtn.Text = "+"
+showBtn.TextScaled = true
+showBtn.BackgroundTransparency = 1
+showBtn.TextColor3 = Color3.new(1, 1, 1)
+showBtn.Font = Enum.Font.GothamBold
+showBtn.Visible = false
+
+hideBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	main.Visible = false
+	showBtn.Visible = true
+end)
+
+showBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	main.Visible = true
+	showBtn.Visible = false
+end)
+
+-- Side menu
+local side = Instance.new("Frame", main)
+side.Size = UDim2.new(0, 0, 1, 0)
+side.Position = UDim2.new(1, 0, 0, 0)
+side.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+side.Visible = false
+Instance.new("UICorner", side).CornerRadius = UDim.new(0.1, 0)
+
+local function makeSideButton(text, yPos)
+	local b = Instance.new("TextButton", side)
+	b.Size = UDim2.new(0.6, 0, 0.12, 0)
+	b.AnchorPoint = Vector2.new(0.5, 0)
+	b.Position = UDim2.new(0.5, 0, yPos, 0)
+	b.Text = text
+	b.TextScaled = true
+	b.Font = Enum.Font.GothamBold
+	b.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	b.TextColor3 = Color3.new(1, 1, 1)
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0.4, 0)
+	return b
+end
+local speedBtn = makeSideButton("Speed", 0.15)
+local teleportBtn = makeSideButton("Teleport", 0.3)
+
+-- Input Boxes
+local speedBox = Instance.new("TextBox", main)
+speedBox.Size = UDim2.new(0.25, 0, 0.1, 0)
+speedBox.AnchorPoint = Vector2.new(0.5, 0.5)
+speedBox.Position = UDim2.new(0.5, 0, 0.45, 0)
+speedBox.PlaceholderText = "Enter Speed"
+speedBox.TextScaled = true
+speedBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+speedBox.TextColor3 = Color3.new(1, 1, 1)
+speedBox.Font = Enum.Font.GothamBold
+speedBox.Visible = false
+Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0.4, 0)
+
+local teleportBox = Instance.new("TextBox", main)
+teleportBox.Size = UDim2.new(0.25, 0, 0.1, 0)
+teleportBox.AnchorPoint = Vector2.new(0.5, 0.5)
+teleportBox.Position = UDim2.new(0.5, 0, 0.45, 0)
+teleportBox.PlaceholderText = "Username or Number"
+teleportBox.TextScaled = true
+teleportBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+teleportBox.TextColor3 = Color3.new(1, 1, 1)
+teleportBox.Font = Enum.Font.GothamBold
+teleportBox.Visible = false
+Instance.new("UICorner", teleportBox).CornerRadius = UDim.new(0.4, 0)
+
+local toggleBtn = Instance.new("TextButton", main)
+toggleBtn.Size = UDim2.new(0.25, 0, 0.1, 0)
+toggleBtn.AnchorPoint = Vector2.new(0.5, 1)
+toggleBtn.Position = UDim2.new(0.5, 0, 0.95, 0)
+toggleBtn.Text = "Toggle"
+toggleBtn.TextScaled = true
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0.4, 0)
+toggleBtn.Visible = false
+
+local goBtn = toggleBtn:Clone()
+goBtn.Text = "Go"
+goBtn.Parent = main
+goBtn.Visible = false
+
+-- Menu toggle
+local open = false
+menuBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	open = not open
+	if open then
+		side.Visible = true
+		TweenService:Create(side, TweenInfo.new(0.4), {Size = UDim2.new(0.3, 0, 1, 0)}):Play()
+	else
+		TweenService:Create(side, TweenInfo.new(0.4), {Size = UDim2.new(0, 0, 1, 0)}):Play()
+		task.wait(0.4)
+		side.Visible = false
+	end
+end)
+
+-- Roll RNG
+local function rollAnim()
+	clickSound:Play()
+	local up = TweenService:Create(rollBtn, TweenInfo.new(0.2), {Size = UDim2.new(0.35, 0, 0.14, 0)})
+	local down = TweenService:Create(rollBtn, TweenInfo.new(0.2), {Size = UDim2.new(0.3, 0, 0.12, 0)})
+	up:Play(); up.Completed:Wait(); down:Play()
+end
+
+rollBtn.MouseButton1Click:Connect(function()
+	rollAnim()
+	local roll = math.random(1, 100)
+	local text, power, color
+	if roll <= 78 then
+		text, power, color = "Normal Jump", 50, Color3.fromRGB(0,255,0)
+	elseif roll <= 98 then
+		text, power, color = "Super Jump", 100, Color3.fromRGB(255,255,0)
+	else
+		text, power, color = "Super High Jump", 200, Color3.fromRGB(0,150,255)
+	end
+
+	successSound:Play()
+	result.Text = text
+	result.TextColor3 = color
+	result.TextTransparency = 0
+	TweenService:Create(result, TweenInfo.new(0.25, Enum.EasingStyle.Back), {TextTransparency = 0}):Play()
+	task.wait(0.8)
+	TweenService:Create(result, TweenInfo.new(0.6), {TextTransparency = 1}):Play()
+
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	humanoid.JumpPower = power
+	humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	task.wait(0.3)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	humanoid.JumpPower = 0
+end)
+
+-- Speed mode
+speedBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	rollBtn.Visible = false
+	goBtn.Visible = false
+	teleportBox.Visible = false
+	speedBox.Visible = true
+	toggleBtn.Visible = true
+	recycleBtn.Visible = true
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	local n = tonumber(speedBox.Text)
+	if n and n > 0 then
+		humanoid.WalkSpeed = n
+	end
+end)
+
+-- Teleport mode
+teleportBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	rollBtn.Visible = false
+	speedBox.Visible = false
+	toggleBtn.Visible = false
+	teleportBox.Visible = true
+	goBtn.Visible = true
+	recycleBtn.Visible = true
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+end)
+
+-- Go teleport
+goBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	local text = teleportBox.Text
+	if tonumber(text) then
+		char:MoveTo(Vector3.new(tonumber(text), 5, tonumber(text)))
+	else
+		for _, p in pairs(Players:GetPlayers()) do
+			if string.lower(p.Name) == string.lower(text) or string.lower(p.DisplayName) == string.lower(text) then
+				if p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+					char:MoveTo(p.Character.HumanoidRootPart.Position + Vector3.new(0, 3, 0))
+				end
+			end
+		end
+	end
+end)
+
+-- Recycle reset
+recycleBtn.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	speedBox.Visible = false
+	toggleBtn.Visible = false
+	teleportBox.Visible = false
+	goBtn.Visible = false
+	recycleBtn.Visible = false
+	rollBtn.Visible = true
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	humanoid.JumpPower = 0
+end)
